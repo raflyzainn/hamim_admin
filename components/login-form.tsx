@@ -1,48 +1,87 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { login, loginWithGoogle } from "@/lib/auth";
+import { Eye, EyeOff} from "lucide-react";
+import { login, loginWithGoogle, generateAndroidId } from "@/lib/auth";
+import { PageLoading } from "@/components/ui/loading";
 import type { LoginCredentials } from "@/types/auth";
 
 export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [emailError, setEmailError] = useState<string | null>(null);
+  const [showFullLoading, setShowFullLoading] = useState(false);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('reset') === 'success') {
+      setSuccessMessage('Password berhasil diubah! Silakan login dengan password baru Anda.');
+      window.history.replaceState({}, '', '/');
+      
+      setTimeout(() => setSuccessMessage(null), 5000);
+    }
+
+    const savedCredentials = localStorage.getItem('hamim_saved_credentials');
+    if (savedCredentials) {
+      try {
+        const { username: savedUsername, password: savedPassword } = JSON.parse(savedCredentials);
+        setUsername(savedUsername);
+        setPassword(savedPassword);
+        setRememberMe(true);
+      } catch (error) {
+        console.error('Error loading saved credentials:', error);
+        localStorage.removeItem('hamim_saved_credentials');
+      }
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setEmailError(null);
+    setUsernameError(null);
     setPasswordError(null);
     setIsLoading(true);
 
     try {
       const credentials: LoginCredentials = {
-        email: email.trim(),
+        username: username.trim(),
         password,
+        android_id: generateAndroidId(),
         rememberMe,
       };
 
       const response = await login(credentials);
       console.log("Login successful:", response);
-      // TODO: Redirect to dashboard or handle successful login
-      // window.location.href = "/dashboard";
+      
+      if (rememberMe) {
+        localStorage.setItem('hamim_saved_credentials', JSON.stringify({
+          username: username.trim(),
+          password: password
+        }));
+      } else {
+        localStorage.removeItem('hamim_saved_credentials');
+      }
+      
+      setShowFullLoading(true);
+      
+      setTimeout(() => {
+        window.location.href = "/dashboard";
+      }, 500);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "An error occurred during login";
       
-      // Determine which field has the error based on the error message
-      if (errorMessage.toLowerCase().includes("email") || 
+      if (errorMessage.toLowerCase().includes("username") || 
           errorMessage.toLowerCase().includes("not found") ||
           errorMessage.toLowerCase().includes("tidak ditemukan")) {
-        setEmailError("Email / No Handphone yang anda masukkan tidak ditemukan");
+        setUsernameError("Email / No Handphone yang anda masukkan tidak ditemukan");
       } else if (errorMessage.toLowerCase().includes("password") || 
                  errorMessage.toLowerCase().includes("incorrect") ||
                  errorMessage.toLowerCase().includes("salah")) {
@@ -56,14 +95,13 @@ export function LoginForm() {
   };
 
   const handleGoogleLogin = async () => {
-    setEmailError(null);
+    setUsernameError(null);
     setPasswordError(null);
     setIsLoading(true);
 
     try {
       const response = await loginWithGoogle();
       console.log("Google login successful:", response);
-      // TODO: Redirect to dashboard or handle successful login
     } catch (err) {
       setPasswordError(
         err instanceof Error
@@ -76,7 +114,10 @@ export function LoginForm() {
   };
 
   return (
-    <div className="w-full max-w-md">
+    <>
+      {showFullLoading && <PageLoading text="Memuat" />}
+      
+      <div className="w-full max-w-md">
       <div className="mb-8">
         <h2 className="text-3xl font-bold text-gray-900 mb-2">Log In Akun</h2>
         <p className="text-gray-600">
@@ -85,31 +126,37 @@ export function LoginForm() {
         </p>
       </div>
 
+      {successMessage && (
+        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+          <p className="text-sm text-green-800">{successMessage}</p>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-gray-700 font-medium">
+          <Label htmlFor="username" className="text-gray-700 font-medium">
             Email / No Handphone
           </Label>
           <Input
-            id="email"
+            id="username"
             type="text"
             placeholder="Email / No. Handphone"
-            value={email}
+            value={username}
             onChange={(e) => {
-              setEmail(e.target.value);
-              setEmailError(null);
+              setUsername(e.target.value);
+              setUsernameError(null);
             }}
             className={`h-12 ${
-              emailError 
+              usernameError 
                 ? "border-red-400 focus:border-red-400 focus:ring-red-400" 
                 : "border-gray-300 focus:border-[#F8941D] focus:ring-[#F8941D]"
             }`}
             disabled={isLoading}
             required
           />
-          {emailError && (
+          {usernameError && (
             <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded">
-              {emailError}
+              {usernameError}
             </p>
           )}
         </div>
@@ -161,7 +208,12 @@ export function LoginForm() {
             <Checkbox
               id="remember"
               checked={rememberMe}
-              onCheckedChange={(checked) => setRememberMe(checked as boolean)}
+              onCheckedChange={(checked) => {
+                setRememberMe(checked as boolean);
+                if (!checked) {
+                  localStorage.removeItem('hamim_saved_credentials');
+                }
+              }}
             />
             <label
               htmlFor="remember"
@@ -180,14 +232,11 @@ export function LoginForm() {
 
         <Button
           type="submit"
-          className="w-full h-12 bg-[#F8941D] hover:bg-[#E8841D] text-white font-semibold text-base rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full h-12 bg-[#F8941D] hover:bg-[#E8941D] text-white font-semibold text-base rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           disabled={isLoading}
         >
           {isLoading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Logging in...
-            </>
+            <div className="w-4 h-4 rotate-45 bg-white rounded-sm animate-spin"></div>
           ) : (
             "LOGIN"
           )}
@@ -231,5 +280,6 @@ export function LoginForm() {
         </Button>
       </form>
     </div>
+    </>
   );
 }

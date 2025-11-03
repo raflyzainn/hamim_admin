@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   Calendar,
+  ChevronDown,
   FolderKanban,
   LayoutDashboard,
   Users,
@@ -21,6 +22,11 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 const menuData = [
   {
@@ -73,6 +79,16 @@ const menuData = [
 ];
 
 export function AppSidebar() {
+  const [openSections, setOpenSections] = React.useState<string[]>(["Ringkasan"]);
+
+  const toggleSection = (title: string) => {
+    setOpenSections((prev) =>
+      prev.includes(title)
+        ? prev.filter((item) => item !== title)
+        : [...prev, title]
+    );
+  };
+
   return (
     <Sidebar className="top-16 h-[calc(100vh-4rem)] overflow-hidden">
       <SidebarContent className="overflow-y-auto">
@@ -80,25 +96,40 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {menuData.map((section) => (
-                <div key={section.title} className="mb-3">
+                <Collapsible
+                  key={section.title}
+                  open={openSections.includes(section.title)}
+                  onOpenChange={() => toggleSection(section.title)}
+                  className="mb-1"
+                >
                   <SidebarMenuItem>
-                    <SidebarMenuButton className="font-semibold text-gray-900 hover:bg-transparent cursor-default text-sm">
-                      <span>{section.title}</span>
-                    </SidebarMenuButton>
+                    <CollapsibleTrigger asChild>
+                      <SidebarMenuButton className="font-semibold text-gray-900 hover:bg-gray-100 text-sm w-full">
+                        <section.icon className="w-4 h-4" />
+                        <span className="flex-1 text-left">{section.title}</span>
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-200 ${
+                            openSections.includes(section.title) ? "rotate-180" : ""
+                          }`}
+                        />
+                      </SidebarMenuButton>
+                    </CollapsibleTrigger>
                   </SidebarMenuItem>
                   
-                  <SidebarMenuSub>
-                    {section.items.map((item) => (
-                      <SidebarMenuSubItem key={item.title}>
-                        <SidebarMenuSubButton asChild className="text-sm">
-                          <a href={item.url}>
-                            <span>{item.title}</span>
-                          </a>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    ))}
-                  </SidebarMenuSub>
-                </div>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {section.items.map((item) => (
+                        <SidebarMenuSubItem key={item.title}>
+                          <SidebarMenuSubButton asChild className="text-sm">
+                            <a href={item.url}>
+                              <span>{item.title}</span>
+                            </a>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </Collapsible>
               ))}
             </SidebarMenu>
           </SidebarGroupContent>
